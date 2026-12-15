@@ -66,6 +66,7 @@ def cmd_scrape(cfg: dict) -> int:
     with sync_playwright() as pw:
         ctx = launch(pw, b.get("channel", "msedge"), headless=bool(b.get("headless", False)))
         try:
+            # Kegagalan satu platform tidak boleh menggagalkan platform lain atau digest.
             if cfg.get("platforms", {}).get("x", True):
                 print("\n== X ==")
                 try:
@@ -74,11 +75,16 @@ def cmd_scrape(cfg: dict) -> int:
                     print(f"  Total X: {len(posts)}")
                 except x_scraper.NotLoggedIn as e:
                     print(f"  [!] {e}")
+                except Exception as e:
+                    print(f"  [!] Scraping X gagal: {type(e).__name__}: {e}")
             if cfg.get("platforms", {}).get("threads", True):
                 print("\n== Threads ==")
-                posts = threads_scraper.scrape(ctx, keywords, cfg.get("threads", {}), hours, delay)
-                total += save_posts(posts)
-                print(f"  Total Threads: {len(posts)}")
+                try:
+                    posts = threads_scraper.scrape(ctx, keywords, cfg.get("threads", {}), hours, delay)
+                    total += save_posts(posts)
+                    print(f"  Total Threads: {len(posts)}")
+                except Exception as e:
+                    print(f"  [!] Scraping Threads gagal: {type(e).__name__}: {e}")
         finally:
             ctx.close()
     print(f"\nTersimpan {total} postingan ke data/posts.db")
@@ -92,7 +98,41 @@ def web_cfg(cfg: dict) -> dict:
         "repo": w.get("repo", ""),
         "branch": w.get("branch", "gh-pages"),
         "site_url": (w.get("site_url") or "").rstrip("/") + "/",
+        "commit_name": w.get("commit_name", ""),
+        "commit_email": w.get("commit_email", ""),
     }
+
+
+def prepare_site(w: dict) -> bool:
+    """Siapkan repo site/. False (dengan pesan) bila gagal, agar digest tetap tersimpan lokal."""
+    import subprocess
+    from aidigest import site
+    try:
+        site.ensure_site_repo(w["repo"], w["branch"], w["commit_name"], w["commit_email"])
+        return True
+    except (RuntimeError, subprocess.CalledProcessError) as e:
+        detail = getattr(e, "stderr", "") or ""
+        print(f"  [!] Gagal menyiapkan repo website: {e} {detail.strip()}")
+        print("      Digest tetap tersimpan lokal; coba lagi nanti dengan: python run.py publish")
+        return False
+
+
+def publish_and_open(w: dict, digest_id: str, open_browser: bool) -> bool:
+    from aidigest import site
+    print("Menerbitkan ke GitHub Pages...")
+    if not site.publish(digest_id, w["branch"]):
+        return False
+    url = f"{w['site_url']}#{digest_id}"
+    print("Menunggu GitHub Pages memperbarui website (maks. 3 menit)...")
+    if site.wait_until_live(w["site_url"], digest_id):
+        print(f"Online di {url}")
+        if open_browser:
+            webbrowser.open(url)
+    else:
+        print(f"  [!] Website belum menampilkan digest ini. Kalau GitHub Pages belum diaktifkan,\n"
+              f"      aktifkan di {w['repo'].removesuffix('.git')}/settings/pages (branch "
+              f"{w['branch']}, folder / (root)). Setelah aktif, buka: {url}")
+    return True
 
 
 def cmd_digest(cfg: dict, use_ai: bool = True, open_browser: bool = True) -> None:
@@ -101,7 +141,7 @@ def cmd_digest(cfg: dict, use_ai: bool = True, open_browser: bool = True) -> Non
 
     hours = int(cfg.get("hours_back", 24))
     s = cfg.get("summary", {})
-    model = s.get("model", "gemini-2.5-flash")
+    model = s.get("model", "gemini-3.8-flash")
     posts = sorted(load_recent(hours), key=lambda p: p.engagement, reverse=True)
     posts = posts[: int(s.get("max_posts", 150))]
     if not posts:
@@ -120,21 +160,11 @@ def cmd_digest(cfg: dict, use_ai: bool = True, open_browser: bool = True) -> Non
     w = web_cfg(cfg)
     data = site.build_digest(posts, digest, hours, model)
     if w["publish"]:
-        try:
-            site.ensure_site_repo(w["repo"], w["branch"])
-        except RuntimeError as e:
-            print(f"  [!] {e}")
-            w["publish"] = False
+        w["publish"] = prepare_site(w)
     print(f"Digest disimpan: {site.write_site(data)}")
 
-    if w["publish"]:
-        print("Menerbitkan ke GitHub Pages...")
-        if site.publish(data["id"], w["branch"]):
-            url = f"{w['site_url']}#{data['id']}"
-            print(f"Online di {url} (GitHub butuh sekitar 1 menit untuk memperbarui)")
-            if open_browser:
-                webbrowser.open(url)
-            return
+    if w["publish"] and publish_and_open(w, data["id"], open_browser):
+        return
     if open_browser:
         cmd_serve()
 
@@ -148,10 +178,10 @@ def cmd_publish(cfg: dict) -> None:
     if not index_path.exists():
         print("Belum ada digest. Jalankan: python run.py")
         return
-    site.ensure_site_repo(w["repo"], w["branch"])
+    if not prepare_site(w):
+        return
     latest = json.loads(index_path.read_text(encoding="utf-8"))[0]["id"]
-    if site.publish(latest, w["branch"]):
-        print(f"Online di {w['site_url']}")
+    publish_and_open(w, latest, open_browser=True)
 
 
 def cmd_serve(port: int = 8000) -> None:

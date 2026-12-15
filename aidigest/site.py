@@ -63,21 +63,33 @@ def _git(*args: str, check: bool = True) -> subprocess.CompletedProcess:
                           text=True, encoding="utf-8", check=check)
 
 
-def ensure_site_repo(repo_url: str, branch: str) -> None:
+def ensure_site_repo(repo_url: str, branch: str, name: str = "", email: str = "") -> None:
     """Siapkan folder site/ sebagai repo git yang menunjuk ke branch gh-pages."""
     SITE_DIR.mkdir(exist_ok=True)
     if (SITE_DIR / ".git").exists():
         if _git("rev-parse", "--git-dir", check=False).returncode != 0:
             raise RuntimeError(f"Repo git di {SITE_DIR} rusak. Hapus folder itu lalu jalankan ulang; "
                                "arsip digest akan diambil kembali dari GitHub.")
-        return
-    _git("init", "-q")
-    _git("remote", "add", "origin", repo_url)
-    # Kalau branch gh-pages sudah ada di GitHub (mis. dari laptop lain), ambil isinya.
-    if _git("fetch", "-q", "origin", branch, check=False).returncode == 0:
-        _git("checkout", "-q", "-B", branch, f"origin/{branch}")
     else:
-        _git("checkout", "-q", "-b", branch)
+        # Cek dulu apakah gh-pages sudah ada di GitHub. Exit code 2 = branch belum ada;
+        # kode lain = gagal terhubung. Jangan membuat branch baru saat offline, karena
+        # riwayatnya akan bercabang dari GitHub dan semua push berikutnya ditolak.
+        ls = subprocess.run(["git", "ls-remote", "--exit-code", "--heads", repo_url, branch],
+                            capture_output=True, text=True, encoding="utf-8")
+        if ls.returncode not in (0, 2):
+            raise RuntimeError(f"Tidak bisa menghubungi {repo_url}: {ls.stderr.strip()}")
+        _git("init", "-q")
+        _git("remote", "add", "origin", repo_url)
+        if ls.returncode == 0:  # sudah ada (mis. dari run sebelumnya): lanjutkan riwayatnya
+            _git("fetch", "-q", "origin", branch)
+            _git("checkout", "-q", "-B", branch, f"origin/{branch}")
+        else:
+            _git("checkout", "-q", "-b", branch)
+    # Identitas commit khusus repo ini (tidak mengubah pengaturan git global).
+    if name:
+        _git("config", "user.name", name)
+    if email:
+        _git("config", "user.email", email)
 
 
 def write_site(digest: dict, site_dir: Path | None = None) -> Path:
@@ -106,6 +118,26 @@ def write_site(digest: dict, site_dir: Path | None = None) -> Path:
     index.sort(key=lambda e: e["id"], reverse=True)
     index_path.write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
     return path
+
+
+def wait_until_live(site_url: str, digest_id: str, timeout: float = 180, interval: float = 10) -> bool:
+    """Tunggu sampai GitHub Pages menyajikan index.json yang sudah memuat digest_id."""
+    import time
+    import urllib.error
+    import urllib.request
+
+    deadline = time.monotonic() + timeout
+    while True:
+        url = f"{site_url}data/index.json?t={int(time.time())}"  # hindari cache
+        try:
+            with urllib.request.urlopen(url, timeout=15) as r:
+                if digest_id in r.read().decode("utf-8", "replace"):
+                    return True
+        except (urllib.error.URLError, TimeoutError, OSError):
+            pass  # 404 (Pages belum aktif/belum selesai build) atau jaringan
+        if time.monotonic() + interval > deadline:
+            return False
+        time.sleep(interval)
 
 
 def publish(digest_id: str, branch: str) -> bool:

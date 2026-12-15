@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
-from playwright.sync_api import BrowserContext, Error as PWError, Response
+from playwright.sync_api import BrowserContext, Response
 
 from .browser import human_pause, iter_dicts, safe_json
 from .storage import Post
@@ -68,19 +68,25 @@ def scrape(ctx: BrowserContext, keywords: list[str], cfg: dict, hours_back: int,
         print(f"  [Threads {i}/{len(keywords)}] {kw}")
         try:
             page.goto(url, wait_until="domcontentloaded")
-        except PWError as e:
-            print(f"      [!] Gagal membuka halaman: {e.message.splitlines()[0]}")
+            human_pause(3, 5)
+            if "/login" in page.url:
+                print("      [!] Diarahkan ke halaman login. Jalankan: python run.py login")
+                break
+            payloads = [safe_json(t) for t in page.evaluate(JS_HIDDEN_DATA)]
+            for _ in range(int(cfg.get("scrolls_per_keyword", 6))):
+                page.mouse.wheel(0, 2500)
+                human_pause(1.5, 3.0)
+        except Exception as e:  # satu kata kunci gagal: lanjut ke berikutnya
+            msg = getattr(e, "message", str(e)).splitlines()[0]
+            print(f"      [!] Gagal memproses kata kunci ini: {msg}")
             human_pause(*delay)
             continue
-        human_pause(3, 5)
-        if "/login" in page.url:
-            print("      [!] Diarahkan ke halaman login. Jalankan: python run.py login")
+
+        if any(r.status == 429 for r in captured):
+            print("      [!] Threads membatasi permintaan (HTTP 429). Scraping Threads dihentikan"
+                  " untuk run ini; coba lagi beberapa jam lagi.")
             break
 
-        payloads = [safe_json(t) for t in page.evaluate(JS_HIDDEN_DATA)]
-        for _ in range(int(cfg.get("scrolls_per_keyword", 6))):
-            page.mouse.wheel(0, 2500)
-            human_pause(1.5, 3.0)
         for resp in captured:
             try:
                 payloads.append(resp.json())

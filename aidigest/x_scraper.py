@@ -99,15 +99,21 @@ def scrape(ctx: BrowserContext, keywords: list[str], cfg: dict, hours_back: int,
         print(f"  [X {i}/{len(keywords)}] {kw}")
         try:
             page.goto(url, wait_until="domcontentloaded")
-        except PWError as e:
-            print(f"      [!] Gagal membuka halaman: {e.message.splitlines()[0]}")
+            human_pause(3, 5)
+            for _ in range(int(cfg.get("scrolls_per_keyword", 6))):
+                page.mouse.wheel(0, 2500)
+                human_pause(1.5, 3.0)
+        except Exception as e:  # satu kata kunci gagal: lanjut ke berikutnya
+            msg = getattr(e, "message", str(e)).splitlines()[0]
+            print(f"      [!] Gagal memproses kata kunci ini: {msg}")
             human_pause(*delay)
             continue
-        human_pause(3, 5)
 
-        for _ in range(int(cfg.get("scrolls_per_keyword", 6))):
-            page.mouse.wheel(0, 2500)
-            human_pause(1.5, 3.0)
+        if any(r.status == 429 for r in captured):
+            # Terus mencoba saat dibatasi memperbesar risiko akun di-suspend.
+            print("      [!] X membatasi permintaan (HTTP 429). Scraping X dihentikan untuk run ini;"
+                  " coba lagi beberapa jam lagi.")
+            break
 
         found = 0
         for resp in captured:
@@ -121,7 +127,7 @@ def scrape(ctx: BrowserContext, keywords: list[str], cfg: dict, hours_back: int,
                     found += 1
         print(f"      -> {found} tweet baru")
         if not captured:
-            print("      [!] Tidak ada respons pencarian. Mungkin kena rate limit; coba lagi nanti.")
+            print("      [!] Tidak ada respons pencarian dari X (halaman mungkin berubah atau dibatasi).")
         human_pause(*delay)
 
     page.close()

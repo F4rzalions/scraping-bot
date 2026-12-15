@@ -68,6 +68,17 @@ Kata kunci, rentang waktu, minimal like, model, dan pengaturan website diatur di
   yang mengelompokkannya menjadi **Berita AI** dan **Cara Orang Memakai AI**, lengkap dengan
   link ke sumber.
 
+## Test
+
+Test berjalan tanpa internet dan tanpa akun, karena browser, GitHub, dan website ditiru:
+
+```powershell
+.venv\Scripts\python.exe -m unittest discover -s tests -t . -v
+```
+
+Jalankan test ini setiap kali mengubah parser. Kalau X atau Threads mengubah format datanya,
+perbarui contoh JSON di `tests/fakes.py` agar sama dengan format barunya.
+
 ## Batasan dan risiko
 
 - Scraping melanggar ToS X dan Threads, jadi akun cadangan bisa terkena limit atau suspend.

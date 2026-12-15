@@ -40,11 +40,13 @@ x:
   scrolls_per_keyword: 6
 
 threads:
-  # "recent" = terbaru, "" = urutan default (teratas)
+  # "recent" = terbaru, "" = urutan default (teratas; sering berisi postingan lama)
   filter: "recent"
   scrolls_per_keyword: 6
-  # Filter like minimal (diterapkan setelah data diambil)
-  min_likes: 5
+  # Filter like minimal (diterapkan setelah data diambil). Dibuat rendah karena
+  # postingan "recent" baru berumur beberapa jam; yang terbaik tetap naik ke atas
+  # karena digest diurutkan berdasarkan engagement.
+  min_likes: 1
 
 browser:
   # "msedge" (bawaan Windows), "chrome", atau "chromium" (bawaan Playwright)
@@ -62,10 +64,14 @@ web:
   repo: "https://github.com/F4rzalions/scraping-bot.git"
   branch: "gh-pages"
   site_url: "https://f4rzalions.github.io/scraping-bot/"
+  # Identitas commit otomatis di gh-pages. Pakai email noreply GitHub supaya email
+  # pribadi tidak terlihat di repo publik.
+  commit_name: "Farzals"
+  commit_email: "323040139+F4rzalions@users.noreply.github.com"
 
 summary:
   # Model Gemini (free tier). Ganti bila Google merilis model baru.
-  model: "gemini-2.5-flash"
+  model: "gemini-3.8-flash"
   # Maksimal postingan yang dikirim ke AI (diurutkan dari engagement tertinggi)
   max_posts: 150
   language: "Indonesia"
