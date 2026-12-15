@@ -1,0 +1,63 @@
+# ============================================================
+#  Konfigurasi AI Digest Scraper (X + Threads)
+#  Ubah file ini sesuka Anda, tidak perlu menyentuh kode.
+# ============================================================
+
+# Kata kunci pencarian. Dua kelompok ini hanya untuk merapikan;
+# semuanya dicari di X dan Threads, lalu AI yang mengelompokkan hasilnya.
+keywords:
+  berita:
+    - "AI news"
+    - "OpenAI"
+    - "Anthropic Claude"
+    - "Google Gemini"
+    - "LLM release"
+    - "berita AI"
+  pemakaian:
+    - "AI workflow"
+    - "how I use AI"
+    - "prompt tips"
+    - "AI agent"
+    - "pakai AI"
+    - "tools AI"
+
+# Ambil postingan dari berapa jam terakhir
+hours_back: 24
+
+# Platform yang dijalankan
+platforms:
+  x: true
+  threads: true
+
+x:
+  # Hanya ambil tweet dengan like minimal segini (operator min_faves di X)
+  min_likes: 10
+  # Batasi bahasa (kosongkan list untuk semua bahasa)
+  languages: ["en", "id"]
+  # "top" = paling populer, "live" = paling baru
+  tab: "top"
+  # Berapa kali script menggulir halaman per kata kunci
+  scrolls_per_keyword: 6
+
+threads:
+  # "recent" = terbaru, "" = urutan default (teratas)
+  filter: "recent"
+  scrolls_per_keyword: 6
+  # Filter like minimal (diterapkan setelah data diambil)
+  min_likes: 5
+
+browser:
+  # "msedge" (bawaan Windows), "chrome", atau "chromium" (bawaan Playwright)
+  channel: "msedge"
+  # false = jendela browser terlihat; lebih jarang dicurigai sebagai bot
+  headless: false
+  # Jeda acak antar kata kunci (detik), supaya tidak terlihat seperti bot
+  min_delay: 4
+  max_delay: 9
+
+summary:
+  # Model Gemini (free tier). Ganti bila Google merilis model baru.
+  model: "gemini-2.5-flash"
+  # Maksimal postingan yang dikirim ke AI (diurutkan dari engagement tertinggi)
+  max_posts: 150
+  language: "Indonesia"

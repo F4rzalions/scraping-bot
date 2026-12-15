@@ -1,0 +1,11 @@
+# Rahasia & sesi login - JANGAN di-commit
+.env
+browser_profile/
+
+# Data hasil scraping
+data/
+digest/
+
+.venv/
+__pycache__/
+*.pyc
