@@ -5,6 +5,7 @@ browser_profile/
 # Data hasil scraping
 data/
 digest/
+site/
 
 .venv/
 __pycache__/

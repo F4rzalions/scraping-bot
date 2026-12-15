@@ -1,11 +1,14 @@
 # AI Digest: X + Threads
 
 Mengumpulkan berita AI dan cara orang memakai AI dari X dan Threads lewat pencarian kata kunci,
-lalu meringkasnya dengan Gemini menjadi satu halaman HTML. Jadi Anda tidak perlu scrolling.
+lalu meringkasnya dengan Gemini dan menerbitkannya ke website. Jadi Anda tidak perlu scrolling.
 
 ```
-config.yaml ─► Playwright (akun cadangan) ─► data/posts.db ─► Gemini ─► digest/YYYY-MM-DD_HHMM.html
+config.yaml ─► Playwright (akun cadangan) ─► data/posts.db ─► Gemini ─► site/ ─► GitHub Pages
 ```
+
+Website: https://f4rzalions.github.io/scraping-bot/ menampilkan digest terbaru, arsip
+digest sebelumnya, serta pencarian dan filter postingan (platform, kategori, urutan).
 
 ## Setup (sekali saja)
 
@@ -27,17 +30,31 @@ config.yaml ─► Playwright (akun cadangan) ─► data/posts.db ─► Gemini
    ```
    Browser akan terbuka dengan dua tab. Login di keduanya, lalu tekan Enter di terminal.
    Sesi login disimpan di `browser_profile/` (folder ini tidak ikut ter-commit).
+5. **Aktifkan GitHub Pages** (setelah `python run.py` pertama berhasil push): buka
+   https://github.com/F4rzalions/scraping-bot/settings/pages, lalu pada *Build and deployment*
+   pilih *Deploy from a branch*, branch `gh-pages`, folder `/ (root)`, dan klik Save.
 
 ## Pemakaian
 
 ```powershell
-python run.py               # scrape + ringkas + buka digest
-python run.py scrape        # hanya scraping
-python run.py digest        # ringkas ulang data yang sudah ada
+python run.py                 # scrape + ringkas + terbitkan ke website
+python run.py scrape          # hanya scraping
+python run.py digest          # ringkas ulang data yang ada lalu terbitkan
 python run.py digest --no-ai  # tanpa AI: daftar postingan teratas
+python run.py publish         # ulangi push ke GitHub bila sebelumnya gagal
+python run.py serve           # buka website secara lokal di http://localhost:8000
 ```
 
-Kata kunci, rentang waktu, minimal like, dan model diatur di `config.yaml`.
+Kata kunci, rentang waktu, minimal like, model, dan pengaturan website diatur di
+`config.yaml`. Set `web.publish: false` kalau tidak ingin digest terbit online.
+
+## Website
+
+- `web/` berisi kode website (`index.html`, `app.js`, `style.css`).
+- `site/` adalah repo git terpisah untuk branch `gh-pages`. Folder ini diabaikan oleh repo
+  utama. Setiap digest ditulis ke `site/data/digests/<id>.json`, daftar arsipnya ada di
+  `site/data/index.json`, lalu semuanya di-commit dan di-push otomatis.
+- Website ini **publik**: siapa pun yang tahu URL-nya bisa melihat ringkasan dan postingannya.
 
 ## Cara kerjanya
 

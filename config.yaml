@@ -55,6 +55,14 @@ browser:
   min_delay: 4
   max_delay: 9
 
+web:
+  # true = setiap digest otomatis di-push ke GitHub Pages (PUBLIK: siapa pun bisa membuka)
+  # false = hanya tersimpan lokal; buka dengan: python run.py serve
+  publish: true
+  repo: "https://github.com/F4rzalions/scraping-bot.git"
+  branch: "gh-pages"
+  site_url: "https://f4rzalions.github.io/scraping-bot/"
+
 summary:
   # Model Gemini (free tier). Ganti bila Google merilis model baru.
   model: "gemini-2.5-flash"

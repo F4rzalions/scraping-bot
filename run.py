@@ -2,10 +2,12 @@
 
 Pemakaian:
     python run.py login            # sekali saja: login manual akun cadangan
-    python run.py                  # scrape + buat digest + buka di browser
+    python run.py                  # scrape + digest + terbitkan ke GitHub Pages
     python run.py scrape           # hanya scraping
-    python run.py digest           # hanya buat digest dari data yang sudah ada
+    python run.py digest           # hanya buat + terbitkan digest dari data yang ada
     python run.py digest --no-ai   # digest tanpa AI (daftar postingan teratas)
+    python run.py publish          # ulangi push ke GitHub bila sebelumnya gagal
+    python run.py serve            # buka website di http://localhost:8000
 """
 from __future__ import annotations
 
@@ -83,40 +85,100 @@ def cmd_scrape(cfg: dict) -> int:
     return total
 
 
-def cmd_digest(cfg: dict, use_ai: bool = True, open_browser: bool = True) -> Path | None:
-    from aidigest.render import render
+def web_cfg(cfg: dict) -> dict:
+    w = cfg.get("web", {}) or {}
+    return {
+        "publish": bool(w.get("publish", True)),
+        "repo": w.get("repo", ""),
+        "branch": w.get("branch", "gh-pages"),
+        "site_url": (w.get("site_url") or "").rstrip("/") + "/",
+    }
+
+
+def cmd_digest(cfg: dict, use_ai: bool = True, open_browser: bool = True) -> None:
+    from aidigest import site
     from aidigest.storage import load_recent
 
     hours = int(cfg.get("hours_back", 24))
     s = cfg.get("summary", {})
+    model = s.get("model", "gemini-2.5-flash")
     posts = sorted(load_recent(hours), key=lambda p: p.engagement, reverse=True)
     posts = posts[: int(s.get("max_posts", 150))]
     if not posts:
         print("Belum ada postingan dalam rentang waktu ini. Jalankan scraping dulu.")
-        return None
+        return
 
     digest = None
     if use_ai:
         from aidigest.summarizer import summarize
-        print(f"\nMeringkas {len(posts)} postingan dengan {s.get('model')}...")
+        print(f"\nMeringkas {len(posts)} postingan dengan {model}...")
         try:
-            digest = summarize(posts, s.get("model", "gemini-2.5-flash"), hours,
-                               s.get("language", "Indonesia"))
+            digest = summarize(posts, model, hours, s.get("language", "Indonesia"))
         except Exception as e:
             print(f"  [!] Gagal meringkas: {e}\n  Membuat digest tanpa AI sebagai gantinya.")
 
-    path = render(posts, digest, hours)
-    print(f"Digest: {path}")
+    w = web_cfg(cfg)
+    data = site.build_digest(posts, digest, hours, model)
+    if w["publish"]:
+        try:
+            site.ensure_site_repo(w["repo"], w["branch"])
+        except RuntimeError as e:
+            print(f"  [!] {e}")
+            w["publish"] = False
+    print(f"Digest disimpan: {site.write_site(data)}")
+
+    if w["publish"]:
+        print("Menerbitkan ke GitHub Pages...")
+        if site.publish(data["id"], w["branch"]):
+            url = f"{w['site_url']}#{data['id']}"
+            print(f"Online di {url} (GitHub butuh sekitar 1 menit untuk memperbarui)")
+            if open_browser:
+                webbrowser.open(url)
+            return
     if open_browser:
-        webbrowser.open(path.as_uri())
-    return path
+        cmd_serve()
+
+
+def cmd_publish(cfg: dict) -> None:
+    import json
+    from aidigest import site
+
+    w = web_cfg(cfg)
+    index_path = site.SITE_DIR / "data" / "index.json"
+    if not index_path.exists():
+        print("Belum ada digest. Jalankan: python run.py")
+        return
+    site.ensure_site_repo(w["repo"], w["branch"])
+    latest = json.loads(index_path.read_text(encoding="utf-8"))[0]["id"]
+    if site.publish(latest, w["branch"]):
+        print(f"Online di {w['site_url']}")
+
+
+def cmd_serve(port: int = 8000) -> None:
+    """Buka website di http://localhost:8000 (tanpa internet)."""
+    from functools import partial
+    from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+    from aidigest import site
+
+    if not (site.SITE_DIR / "index.html").exists():
+        print("Belum ada digest. Jalankan: python run.py")
+        return
+    handler = partial(SimpleHTTPRequestHandler, directory=str(site.SITE_DIR))
+    with ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
+        url = f"http://localhost:{port}/"
+        print(f"Website lokal: {url}  (Ctrl+C untuk berhenti)")
+        webbrowser.open(url)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
 
 
 def main() -> None:
     load_dotenv(ROOT / ".env")
     ap = argparse.ArgumentParser(description="AI Digest dari X dan Threads")
     ap.add_argument("command", nargs="?", default="all",
-                    choices=["all", "login", "scrape", "digest"])
+                    choices=["all", "login", "scrape", "digest", "publish", "serve"])
     ap.add_argument("--no-ai", action="store_true", help="buat digest tanpa ringkasan AI")
     ap.add_argument("--no-open", action="store_true", help="jangan buka browser otomatis")
     args = ap.parse_args()
@@ -128,6 +190,10 @@ def main() -> None:
         cmd_scrape(cfg)
     elif args.command == "digest":
         cmd_digest(cfg, not args.no_ai, not args.no_open)
+    elif args.command == "publish":
+        cmd_publish(cfg)
+    elif args.command == "serve":
+        cmd_serve()
     else:
         cmd_scrape(cfg)
         cmd_digest(cfg, not args.no_ai, not args.no_open)

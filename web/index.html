@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Digest</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>AI Digest</h1>
+      <div class="meta" id="meta">Memuat…</div>
+    </div>
+    <label class="arsip">Arsip
+      <select id="arsip" aria-label="Pilih digest"></select>
+    </label>
+  </header>
+
+  <div id="empty" class="card" hidden>Belum ada digest. Jalankan <code>python run.py</code> dulu.</div>
+
+  <div id="digest">
+    <div id="sorotan" class="sorotan" hidden></div>
+
+    <section id="sec-berita">
+      <h2>📰 Berita AI</h2>
+      <div id="berita"></div>
+    </section>
+
+    <section id="sec-pemakaian">
+      <h2>🛠️ Cara Orang Memakai AI</h2>
+      <div id="pemakaian"></div>
+    </section>
+
+    <section>
+      <h2>Semua postingan</h2>
+      <div class="controls">
+        <input id="q" type="search" placeholder="Cari teks, akun, atau kata kunci…" aria-label="Cari postingan">
+        <div class="seg" id="platform" role="group" aria-label="Platform">
+          <button data-v="all" class="on">Semua</button>
+          <button data-v="x">X</button>
+          <button data-v="threads">Threads</button>
+        </div>
+        <select id="kategori" aria-label="Kategori">
+          <option value="all">Semua kategori</option>
+          <option value="berita">Berita</option>
+          <option value="pemakaian">Pemakaian</option>
+          <option value="lainnya">Lainnya</option>
+        </select>
+        <select id="sort" aria-label="Urutkan">
+          <option value="likes">Like terbanyak</option>
+          <option value="engagement">Engagement</option>
+          <option value="baru">Terbaru</option>
+        </select>
+      </div>
+      <div class="meta" id="count"></div>
+      <div id="posts"></div>
+    </section>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
